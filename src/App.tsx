@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import './App.css'
 
 
-type Page = 'home' | 'mastery' | 'exams' | 'profile'
+type Page = 'home' | 'mastery' | 'overview' | 'exams' | 'profile'
 type Level = 'very_weak' | 'weak' | 'medium' | 'good'
 
 type Chapter = {
@@ -271,11 +271,25 @@ function App() {
   () => books[0]?.id ?? null
   )
 
+  const [profile, setProfile] = useState<StudentProfile>(() =>
+  readStorage<StudentProfile>('nova_profile', {
+    fullName: '',
+    grade: '',
+    goal: '',
+  })
+  )
+
   const [examName, setExamName] = useState('')
   const [examDate, setExamDate] = useState('')
   const [organizer, setOrganizer] = useState('')
   const [examSelections, setExamSelections] = useState<Record<string, number>>({})
 
+  type StudentProfile = {
+  fullName: string
+  grade: string
+  goal: string
+}
+  
   useEffect(() => {
     localStorage.setItem('nova_books', JSON.stringify(books))
   }, [books])
@@ -292,6 +306,10 @@ function App() {
   useEffect(() => {
   localStorage.setItem('nova_daily_completed', JSON.stringify(completedTasks))
   }, [completedTasks])
+
+  useEffect(() => {
+  localStorage.setItem('nova_profile', JSON.stringify(profile))
+  }, [profile])
   
   
   const selectedBook = books.find((book) => book.id === selectedBookId) ?? null
@@ -371,6 +389,7 @@ function App() {
   const navigation = [
     { id: 'home', label: 'خانه', icon: '⌂' },
     { id: 'mastery', label: 'نقشه تسلط', icon: '▦' },
+    { id: 'overview', label: 'نقشه جامع', icon: '◉' },
     { id: 'exams', label: 'آزمون‌ها', icon: '▤' },
     { id: 'profile', label: 'پروفایل', icon: '○' },
   ] as const
@@ -378,6 +397,7 @@ function App() {
   const pageTitles: Record<Page, string> = {
     home: 'خانه',
     mastery: 'نقشه تسلط من',
+    overview: 'نقشه جامع',
     exams: 'آزمون‌های من',
     profile: 'پروفایل دانش‌آموز',
   }
@@ -805,6 +825,71 @@ const recommendedTask = dailyTasks.find(
   </section>
 )}
 
+
+{activePage === 'overview' && (
+  <section className="page-content">
+    <div className="page-intro">
+      <h2>نقشه جامع تسلط</h2>
+      <p>
+        نمای کلی میزان تسلطت بر تمام فصل‌های درس‌ها و پایه‌های مختلف.
+      </p>
+    </div>
+
+    <div className="overview-legend">
+      {levels.map((level) => (
+        <span key={level.id}>
+          <i style={{ backgroundColor: level.color }} />
+          {level.label}
+        </span>
+      ))}
+    </div>
+
+    {Array.from(new Set(books.map((book) => book.subject))).map(
+      (subject) => (
+        <section className="content-card overview-subject" key={subject}>
+          <div className="section-heading">
+            <div>
+              <h3>{subject}</h3>
+              <p>نمای کلی فصل‌های این درس</p>
+            </div>
+          </div>
+
+          {books
+            .filter((book) => book.subject === subject)
+            .map((book) => (
+              <div className="overview-book" key={book.id}>
+                <h4>{book.grade} · {book.name}</h4>
+
+                <div className="overview-chapters">
+                  {book.chapters.map((chapter) => {
+                    const chapterLevel = levels.find(
+                      (level) => level.id === chapter.level
+                    )
+
+                    return (
+                      <span
+                        className="overview-chip"
+                        key={`${book.id}-${chapter.id}`}
+                        style={{
+                          backgroundColor: chapterLevel?.color ?? '#eeeeee',
+                        }}
+                        title={chapterLevel?.label ?? 'تعیین‌نشده'}
+                      >
+                        {chapter.name}
+                      </span>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+        </section>
+      )
+    )}
+  </section>
+)}
+
+
+
         {activePage === 'exams' && (
           <section className="page-content">
             <div className="page-intro">
@@ -973,18 +1058,71 @@ const recommendedTask = dailyTasks.find(
         )}
 
         {activePage === 'profile' && (
-          <section className="page-content">
-            <div className="page-intro">
-              <h2>اطلاعات حساب دانش‌آموز</h2>
-              <p>در مرحله بعد امکان ثبت و ویرایش مشخصات را اضافه می‌کنیم.</p>
-            </div>
-            <section className="content-card profile-card">
-              <div className="profile-avatar">ت</div>
-              <h3>پروفایل دانش‌آموز</h3>
-              <p>هنوز اطلاعاتی ثبت نشده است.</p>
-            </section>
-          </section>
-        )}
+  <section className="page-content">
+    <div className="page-intro">
+      <h2>پروفایل دانش‌آموز</h2>
+      <p>اطلاعات و هدف تحصیلی خودت را ثبت کن.</p>
+    </div>
+
+    <section className="content-card profile-card">
+      <div className="profile-avatar">
+        {profile.fullName.trim()
+          ? profile.fullName.trim().charAt(0)
+          : 'ت'}
+      </div>
+
+      <h3>اطلاعات دانش‌آموز</h3>
+
+      <form
+        className="profile-form"
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <label>
+          نام و نام خانوادگی
+          <input
+            type="text"
+            value={profile.fullName}
+            placeholder="نام خود را وارد کن"
+            onChange={(event) =>
+              setProfile({ ...profile, fullName: event.target.value })
+            }
+          />
+        </label>
+
+        <label>
+          پایه تحصیلی
+          <select
+            value={profile.grade}
+            onChange={(event) =>
+              setProfile({ ...profile, grade: event.target.value })
+            }
+          >
+            <option value="">انتخاب پایه</option>
+            <option value="دهم">دهم</option>
+            <option value="یازدهم">یازدهم</option>
+            <option value="دوازدهم">دوازدهم</option>
+          </select>
+        </label>
+
+        <label>
+          هدف تحصیلی
+          <textarea
+            value={profile.goal}
+            placeholder="هدف تحصیلی خود را بنویس..."
+            rows={4}
+            onChange={(event) =>
+              setProfile({ ...profile, goal: event.target.value })
+            }
+          />
+        </label>
+
+        <button type="submit" className="primary-button">
+          اطلاعات ذخیره شد
+        </button>
+      </form>
+    </section>
+  </section>
+)}
       </main>
 
       <nav className="mobile-nav">
